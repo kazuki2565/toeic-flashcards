@@ -23,6 +23,7 @@ header{display:flex;justify-content:space-between;align-items:center}h1{font-siz
 .actions{display:flex;gap:8px;justify-content:center}.actions button{background:transparent;border:0;color:var(--muted);font-size:12px;padding:8px}
 .done{display:none;text-align:center;background:white;border:1px solid var(--line);border-radius:20px;padding:30px 18px}.done h2{margin:0 0 10px}
 .learning-panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:15px;display:flex;flex-direction:column;gap:13px}.panel-head,.weak-head{display:flex;justify-content:space-between;align-items:center;font-size:14px}.panel-head span{font-size:11px;color:var(--green);background:#edf3ed;border-radius:99px;padding:5px 9px}.today-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.today-stats>div{background:#f7f8f5;border-radius:12px;padding:10px 5px;text-align:center}.today-stats strong{display:block;font-size:19px}.today-stats small{font-size:10px;color:var(--muted)}.week-title{font-size:11px;color:var(--muted)}.week-chart{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;min-height:62px}.day-col{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9px;color:var(--muted)}.day-bar-wrap{height:38px;width:100%;display:flex;align-items:end;background:#f1f3ef;border-radius:5px;overflow:hidden}.day-bar{width:100%;background:#65a77e;border-radius:5px 5px 0 0;min-height:2px}.weak-head{border-top:1px solid var(--line);padding-top:11px}.weak-list{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted);line-height:1.5}.weak-chip{border:1px solid #f0d6d2;background:#fff5f3;color:#a84b42;border-radius:99px;padding:6px 9px;font-size:11px}.audio-btn{margin-top:16px;border:1px solid #dce6dd;background:#f0f6f0;color:#276344;border-radius:99px;padding:8px 13px;font-size:12px;font-weight:600}.audio-btn:active{transform:scale(.97)}
+.sync-btn{border:1px solid #cfd9cf;background:#fff;color:#276344;border-radius:12px;padding:12px;font-size:13px;font-weight:650}.sync-btn:disabled{opacity:.55}.sync-status{font-size:11px;color:var(--muted);text-align:center;line-height:1.5;margin-top:-10px}
 @media(min-width:600px){main{padding-top:34px}}
 </style><link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,6 +38,8 @@ header{display:flex;justify-content:space-between;align-items:center}h1{font-siz
 <div class="controls"><select id="category"><option value="all">全分野から出題</option><option value="単語">単語だけ</option><option value="熟語">熟語だけ</option><option value="構文・表現">構文・表現だけ</option><option value="文法・語法">文法・語法だけ</option></select><select id="mode"><option value="all">すべて出題</option><option value="again">「もう一度」だけ</option><option value="weak">苦手単語だけ</option><option value="unseen">未記録だけ</option></select></div>
 <div class="rangeinfo" id="rangeinfo">全160語からランダムに出題</div>
 <button class="reveal" id="start" style="font-size:17px;padding:17px">学習をスタート</button>
+<button id="syncBtn" class="sync-btn" type="button">↻ 最新データを取得</button>
+<div id="syncStatus" class="sync-status" role="status">アプリ起動時に最新の同期データを自動取得します。</div>
 <section class="learning-panel"><div class="panel-head"><b>学習記録</b><span id="weakCount">苦手 0語</span></div><div class="today-stats"><div><strong id="todayStudied">0</strong><small>今日学習</small></div><div><strong id="todayAccuracy">—</strong><small>今日の正答率</small></div><div><strong id="totalStudied">0</strong><small>累計回答</small></div></div><div class="week-title">直近7日間の学習量</div><div id="weekChart" class="week-chart"></div><div class="weak-head">苦手単語リスト</div><div id="weakList" class="weak-list">まだ苦手単語はありません。学習を進めると自動で表示されます。</div></section>
 <div class="actions"><button id="export">記録をダウンロード</button></div>
 </section>
@@ -92,5 +95,27 @@ $('card').onclick=reveal;$('yes').onclick=()=>rate(true);$('no').onclick=()=>rat
 $('category').onchange=()=>{$('rangeinfo').textContent='選択した範囲で学習できます。'};$('mode').onchange=()=>{$('rangeinfo').textContent='選択した範囲で学習できます。'};$('start').onclick=startStudy;$('homeBtn').onclick=goHome;$('reset').onclick=buildDeck;$('restart').onclick=buildDeck;
 $('export').onclick=()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),records:saved},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='toeic-flashcards-records.json';a.click();URL.revokeObjectURL(a.href)};
 const card=$('card');card.addEventListener('pointerdown',e=>{startX=e.clientX});card.addEventListener('pointerup',e=>{if(startX===null)return;const dx=e.clientX-startX;startX=null;if(Math.abs(dx)>65){if(!revealed){reveal();return}rate(dx>0)}});
+async function refreshNotionCards(){
+  const button=$('syncBtn'),status=$('syncStatus');
+  button.disabled=true;button.textContent='同期データを確認中…';status.textContent='GitHubに公開された最新のNotion同期データを取得しています。';
+  try{
+    const response=await fetch('./data/cards.json?manual='+Date.now(),{cache:'no-store'});
+    if(!response.ok)throw new Error('最新データを取得できませんでした');
+    const data=await response.json();
+    if(!Array.isArray(data.cards)||!data.cards.length)throw new Error('カードデータが空です');
+    allCards=data.cards.map(c=>({term:c.term,meaning:c.meaning,category:c.category}));
+    const sub=document.querySelector('#home .sub');
+    if(sub)sub.textContent='Notion単語帳・同期済み'+allCards.length+'語';
+    $('rangeinfo').textContent='最新データを読み込みました（全'+allCards.length+'語）';
+    updateDashboard();
+    const time=data.syncedAt?new Date(data.syncedAt).toLocaleString('ja-JP'):'時刻不明';
+    status.textContent='更新完了：'+allCards.length+'語 ／ Notion同期データ作成 '+time;
+    button.textContent='✓ 最新データを取得済み';
+  }catch(error){
+    status.textContent='更新できませんでした。通信環境を確認して、もう一度押してね。';
+    button.textContent='↻ もう一度取得する';
+  }finally{button.disabled=false;}
+}
+$('syncBtn').onclick=refreshNotionCards;
 loadNotionCards();
 </script></body></html>
