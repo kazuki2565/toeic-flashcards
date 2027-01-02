@@ -53,7 +53,6 @@ header{display:flex;justify-content:space-between;align-items:center}h1{font-siz
 </section>
 <div class="swipes"><button class="no" id="no">← 覚えていない<small>もう一度復習する</small></button><button class="yes" id="yes">覚えていた →<small>次の復習へ</small></button></div>
 <div class="note">答えを確認してから左右にスワイプ<br>左＝覚えていない ／ 右＝覚えていた</div>
-<div class="actions"><button id="reset">今回の学習をやり直す</button></div>
 <div class="done" id="done"><h2>今日の学習完了！</h2><p id="summary"></p><button class="reveal" id="restart">もう一度学習する</button></div>
 </section>
 </main>
@@ -92,7 +91,7 @@ function rate(known){if(!revealed){reveal();return}const c=deck[index],key=dayKe
 function finishEmpty(){$('done').style.display='block';$('summary').textContent='この条件に当てはまる単語はありません。出題範囲を変更してね。';$('left').textContent='0';$('bar').style.width='0%'}
 function finish(){$('card').style.display='none';document.querySelector('.swipes').style.display='none';$('done').style.display='block';$('summary').textContent=`${deck.length}語を学習。覚えていた：${sessionKnown}語 ／ もう一度：${sessionAgain}語`;$('known').textContent=sessionKnown;$('again').textContent=sessionAgain;$('left').textContent=0;$('bar').style.width='100%'}
 $('card').onclick=reveal;$('yes').onclick=()=>rate(true);$('no').onclick=()=>rate(false);
-$('category').onchange=()=>{$('rangeinfo').textContent='選択した範囲で学習できます。'};$('mode').onchange=()=>{$('rangeinfo').textContent='選択した範囲で学習できます。'};$('start').onclick=startStudy;$('homeBtn').onclick=goHome;$('reset').onclick=buildDeck;$('restart').onclick=buildDeck;
+$('category').onchange=()=>{$('rangeinfo').textContent='選択した範囲で学習できます。'};$('mode').onchange=()=>{$('rangeinfo').textContent='選択した範囲で学習できます。'};$('start').onclick=startStudy;$('homeBtn').onclick=goHome;$('restart').onclick=buildDeck;
 $('export').onclick=()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),records:saved},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='toeic-flashcards-records.json';a.click();URL.revokeObjectURL(a.href)};
 const card=$('card');card.addEventListener('pointerdown',e=>{startX=e.clientX});card.addEventListener('pointerup',e=>{if(startX===null)return;const dx=e.clientX-startX;startX=null;if(Math.abs(dx)>65){if(!revealed){reveal();return}rate(dx>0)}});
 async function refreshNotionCards(){
